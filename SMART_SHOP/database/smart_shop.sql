@@ -1,0 +1,1 @@
+-- TODO: Define the MySQL schema and initial migrations.
