@@ -356,7 +356,21 @@ input:focus-visible {
   align-items: center;
   justify-content: center;
   gap: 7px;
+  flex-wrap: nowrap;
+  white-space: nowrap;
   transition: background-color 0.2s ease, transform 0.2s ease;
+}
+
+.category-card,
+.category-icon {
+  min-width: 0;
+  overflow: visible;
+}
+
+.category-icon svg {
+  flex: 0 0 auto;
+  max-width: 100%;
+  overflow: visible;
 }
 
 .add-cart:hover {
@@ -416,6 +430,130 @@ input:focus-visible {
   color: #b54708;
   font-size: 12px;
   line-height: 1.5;
+}
+
+.checkout-form {
+  display: grid;
+  gap: 10px;
+}
+
+.checkout-form h3 {
+  margin: 2px 0;
+  font-size: 15px;
+}
+
+.checkout-form label {
+  display: grid;
+  gap: 5px;
+  color: #344054;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.checkout-form input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 11px;
+  border: 1px solid #d0d5dd;
+  border-radius: 6px;
+  color: #101828;
+}
+
+.payment-method {
+  margin: 2px 0 0;
+  color: #475467;
+  font-size: 12px;
+}
+
+.checkout-cancel {
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid #d0d5dd;
+  border-radius: 6px;
+  background: #fff;
+  color: #344054;
+  font-weight: 700;
+}
+
+.delivery-tracker {
+  display: grid;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 14px;
+  border: 1px solid #eaecf0;
+  border-radius: 10px;
+  background: #fcfcfd;
+}
+
+.delivery-tracker-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #101828;
+  font-size: 13px;
+}
+
+.delivery-tracker-heading svg {
+  color: #f28c28;
+}
+
+.delivery-tracker ol {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.delivery-tracker li {
+  display: grid;
+  grid-template-columns: 26px 1fr;
+  align-items: center;
+  gap: 9px;
+  color: #98a2b3;
+  font-size: 12px;
+}
+
+.delivery-tracker li > span {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  border: 1px solid #d0d5dd;
+  border-radius: 50%;
+  background: #fff;
+  font-weight: 700;
+}
+
+.delivery-tracker li div {
+  display: grid;
+  gap: 2px;
+}
+
+.delivery-tracker li strong {
+  color: inherit;
+}
+
+.delivery-tracker li small {
+  color: #b54708;
+  font-size: 10px;
+}
+
+.delivery-tracker li.complete,
+.delivery-tracker li.current {
+  color: #344054;
+}
+
+.delivery-tracker li.complete > span {
+  border-color: #12b76a;
+  background: #ecfdf3;
+  color: #027a48;
+}
+
+.delivery-tracker li.current > span {
+  border-color: #f28c28;
+  background: #fff7ed;
+  color: #c4320a;
 }
 
 .benefit-action {
@@ -534,6 +672,71 @@ input:focus-visible {
   font-size: 12px;
 }
 
+.management-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 32;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgb(16 24 40 / 55%);
+}
+
+.management-panel {
+  width: min(620px, 100%);
+  max-height: 85vh;
+  overflow-y: auto;
+  padding: 24px;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 20px 50px rgb(0 0 0 / 18%);
+}
+
+.management-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #eaecf0;
+}
+
+.management-panel-header span {
+  color: #f28c28;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.management-panel-header h2 {
+  margin-top: 3px;
+  color: #101828;
+  font-size: 21px;
+}
+
+.management-panel-header button {
+  display: inline-flex;
+  border: 0;
+  background: transparent;
+  color: #475467;
+}
+
+.management-page-placeholder {
+  display: grid;
+  gap: 10px;
+  margin-top: 20px;
+  padding: 18px;
+  border: 1px dashed #d0d5dd;
+  border-radius: 8px;
+  color: #475467;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.management-page-placeholder strong {
+  color: #101828;
+}
+
 @media (max-width: 900px) {
   .navbar {
     position: relative;
@@ -556,6 +759,22 @@ input:focus-visible {
 
   .nav-links.is-open a {
     padding: 12px 0;
+  }
+
+  .nav-links.is-open .management-menu {
+    width: 100%;
+  }
+
+  .nav-links.is-open .management-menu-trigger {
+    padding: 12px 0;
+  }
+
+  .management-menu-content {
+    position: static;
+    width: 100%;
+    max-height: none;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    box-shadow: none;
   }
 
   .nav-actions .mobile-menu {
@@ -586,4 +805,77 @@ input:focus-visible {
   .service-panel {
     padding: 21px;
   }
+}
+.management-login {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  background: #f4f6f8;
+}
+
+.management-login form,
+.management-dashboard {
+  background: #fff;
+}
+
+.management-login form {
+  width: min(420px, calc(100% - 32px));
+  display: grid;
+  gap: 14px;
+  padding: 32px;
+  border-radius: 12px;
+  box-shadow: 0 12px 40px rgba(23,32,51,.12);
+}
+
+.management-login label {
+  display: grid;
+  gap: 6px;
+}
+
+.management-login input,
+.management-form input,
+.management-form select {
+  border: 1px solid #d9dde5;
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
+.management-dashboard {
+  min-height: 100vh;
+  padding: 24px 5%;
+}
+
+.management-dashboard header,
+.management-tabs,
+.management-form {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.management-dashboard header { justify-content: space-between; }
+.management-tabs button,
+.management-tabs a,
+.management-form button,
+.management-login button,
+.management-dashboard section button {
+  border: 0;
+  border-radius: 8px;
+  background: #172033;
+  color: #fff;
+  padding: 9px 14px;
+  text-decoration: none;
+}
+
+.management-tabs button.active { background: #ff6b35; }
+.management-stats { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 16px; }
+.management-stats article { border: 1px solid #eaecf0; border-radius: 12px; padding: 20px; display:grid; gap:6px; }
+.management-stats strong { font-size: 24px; }
+.management-table { margin-top:16px; border:1px solid #eaecf0; border-radius:8px; overflow:hidden; }
+.management-table > div { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; padding:10px 12px; border-bottom:1px solid #eaecf0; }
+
+@media (max-width: 700px) {
+  .management-stats { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .management-table > div { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }

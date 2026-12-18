@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
+import { Link, Navigate, Route, Routes, useParams } from "react-router-dom";
 import "./App.css";
+import Management, { Login } from "./Management.jsx";
 
 import {
   Search,
@@ -23,7 +25,7 @@ import {
   Minus
 } from "lucide-react";
 
-const products = [
+const fallbackProducts = [
   {
     id: 1,
     name: "Premium Wireless Headphones",
@@ -31,6 +33,7 @@ const products = [
     price: 129,
     oldPrice: 159,
     rating: 4.8,
+    stock: 18,
     image:
       "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=600"
   },
@@ -41,6 +44,7 @@ const products = [
     price: 89,
     oldPrice: 120,
     rating: 4.9,
+    stock: 12,
     image:
       "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=600"
   },
@@ -51,6 +55,7 @@ const products = [
     price: 75,
     oldPrice: 95,
     rating: 4.7,
+    stock: 26,
     image:
       "https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=600"
   },
@@ -61,6 +66,7 @@ const products = [
     price: 59,
     oldPrice: 79,
     rating: 4.6,
+    stock: 9,
     image:
       "https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=600"
   },
@@ -71,6 +77,7 @@ const products = [
     price: 799,
     oldPrice: 949,
     rating: 4.8,
+    stock: 7,
     image:
       "https://images.unsplash.com/photo-1496181133206-80ce9b88a853?w=600"
   },
@@ -81,6 +88,7 @@ const products = [
     price: 99,
     oldPrice: 129,
     rating: 4.7,
+    stock: 31,
     image:
       "https://images.unsplash.com/photo-1606220945770-b5b6c2c55bf1?w=600"
   },
@@ -91,6 +99,7 @@ const products = [
     price: 49,
     oldPrice: 65,
     rating: 4.6,
+    stock: 22,
     image:
       "https://images.unsplash.com/photo-1556821840-3a63f95609a7?w=600"
   },
@@ -101,6 +110,7 @@ const products = [
     price: 39,
     oldPrice: 52,
     rating: 4.5,
+    stock: 14,
     image:
       "https://images.unsplash.com/photo-1627123424574-724758594e93?w=600"
   }
@@ -113,10 +123,89 @@ const categories = [
   { name: "Accessories", icon: Watch }
 ];
 
+const managementMenu = [
+  {
+    title: "Suppliers",
+    pages: [
+      ["suppliers/index", "Supplier list"],
+      ["suppliers/add", "Add supplier"],
+      ["suppliers/edit", "Edit supplier"]
+    ]
+  },
+  {
+    title: "Customers",
+    pages: [
+      ["customers/index", "Customer list"],
+      ["customers/add", "Add customer"],
+      ["customers/view", "View customer"]
+    ]
+  },
+  {
+    title: "Purchases",
+    pages: [
+      ["purchases/index", "Purchase list"],
+      ["purchases/create", "Create purchase"],
+      ["purchases/details", "Purchase details"]
+    ]
+  },
+  {
+    title: "Sales",
+    pages: [
+      ["sales/index", "Sales list"],
+      ["sales/create", "Create sale"],
+      ["sales/details", "Sale details"],
+      ["sales/invoice", "Invoice"]
+    ]
+  },
+  {
+    title: "Expenses",
+    pages: [
+      ["expenses/index", "Expense list"],
+      ["expenses/add", "Add expense"]
+    ]
+  },
+  {
+    title: "Accounting",
+    pages: [
+      ["accounting/income", "Income"],
+      ["accounting/expenses", "Accounting expenses"],
+      ["accounting/profit_loss", "Profit & loss"],
+      ["accounting/transactions", "Transactions"]
+    ]
+  },
+  {
+    title: "Reports",
+    pages: [
+      ["reports/sales_report", "Sales report"],
+      ["reports/stock_report", "Stock report"],
+      ["reports/purchase_report", "Purchase report"],
+      ["reports/financial_report", "Financial report"]
+    ]
+  }
+];
+
+const managementPages = Object.fromEntries(
+  managementMenu.flatMap((group) =>
+    group.pages.map(([slug, label]) => [slug, { label, group: group.title }])
+  )
+);
+
 const CART_STORAGE_KEY = "smartshop-cart";
 const WISHLIST_STORAGE_KEY = "smartshop-wishlist";
-const DEMO_USER_STORAGE_KEY = "smartshop-demo-user";
+const ORDER_STORAGE_KEY = "smartshop-active-order";
 const FREE_SHIPPING_THRESHOLD = 100;
+const DELIVERY_STAGES = [
+  "Order confirmed",
+  "Packed",
+  "Out for delivery",
+  "Delivered",
+];
+
+const DELIVERY_STAGE_MINUTES = [0, 1, 3, 5];
+
+function getTimestamp() {
+  return Date.now();
+}
 
 function readStoredArray(key) {
   if (typeof window === "undefined") {
@@ -148,13 +237,10 @@ function loadCart() {
       return [];
     }
 
-    const product = products.find((candidate) => candidate.id === item.id);
-
-    if (!product || !Number.isInteger(item.quantity) || item.quantity < 1) {
+    if (!Number.isInteger(item.quantity) || item.quantity < 1) {
       return [];
     }
-
-    return [{ ...product, quantity: item.quantity }];
+    return [{ ...item, quantity: item.quantity }];
   });
 }
 
@@ -162,40 +248,60 @@ function loadWishlist() {
   return readStoredArray(WISHLIST_STORAGE_KEY)
     .map((item) =>
       item && typeof item === "object"
-        ? products.find((product) => product.id === item.id)
+        ? fallbackProducts.find((product) => product.id === item.id)
         : undefined
     )
     .filter(Boolean);
 }
 
-function loadDemoUser() {
+function loadActiveOrder() {
   if (typeof window === "undefined") {
     return null;
   }
 
   try {
-    const storedValue = window.localStorage.getItem(DEMO_USER_STORAGE_KEY);
+    const storedValue = window.localStorage.getItem(ORDER_STORAGE_KEY);
     if (!storedValue) {
       return null;
     }
 
     const parsedValue = JSON.parse(storedValue);
-    if (parsedValue && typeof parsedValue.email === "string") {
-      return { email: parsedValue.email };
-    }
-
-    console.error("Saved demo account data is invalid.");
+    return parsedValue && typeof parsedValue.id === "string"
+      ? parsedValue
+      : null;
   } catch (error) {
-    console.error("Unable to load the demo account.", error);
+    console.error("Unable to load the active order.", error);
+    return null;
   }
-
-  return null;
 }
 
-function App() {
+function getDeliveryStage(createdAt, now = Date.now()) {
+  const elapsedMinutes = (now - createdAt) / 60000;
+
+  if (elapsedMinutes >= DELIVERY_STAGE_MINUTES[3]) {
+    return 3;
+  }
+
+  if (elapsedMinutes >= DELIVERY_STAGE_MINUTES[2]) {
+    return 2;
+  }
+
+  if (elapsedMinutes >= DELIVERY_STAGE_MINUTES[1]) {
+    return 1;
+  }
+
+  return 0;
+}
+
+function Storefront() {
+  const [storeProducts, setStoreProducts] = useState([]);
+  const [productsLoading, setProductsLoading] = useState(true);
+  const [productsError, setProductsError] = useState("");
   const [cart, setCart] = useState(loadCart);
   const [wishlist, setWishlist] = useState(loadWishlist);
-  const [demoUser, setDemoUser] = useState(loadDemoUser);
+  const [signedInUser, setSignedInUser] = useState(() => {
+    try { return JSON.parse(window.localStorage.getItem("smartshop-user") || "null"); } catch { return null; }
+  });
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [sortBy, setSortBy] = useState("featured");
@@ -205,9 +311,49 @@ function App() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [newsletterMessage, setNewsletterMessage] = useState("");
   const [checkoutNotice, setCheckoutNotice] = useState("");
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [activeOrder, setActiveOrder] = useState(loadActiveOrder);
+  const [now, setNow] = useState(getTimestamp);
   const [showAccount, setShowAccount] = useState(false);
-  const [accountMessage, setAccountMessage] = useState("");
   const [servicePanel, setServicePanel] = useState(null);
+  const [managementMenuOpen, setManagementMenuOpen] = useState(false);
+  const [managementPage, setManagementPage] = useState(() => {
+    const hash = window.location.hash.replace("#", "");
+    return hash.startsWith("management/") ? hash.slice("management/".length) : null;
+  });
+
+  useEffect(() => {
+    fetch(`${import.meta.env.VITE_API_URL || "http://localhost:3001/api"}/products`)
+      .then((response) => {
+        if (!response.ok) throw new Error("Unable to load products");
+        return response.json();
+      })
+      .then((items) => setStoreProducts(items.map((item) => ({
+        ...item,
+        category: item.category?.name || "Uncategorized",
+        stock: item.stockQty,
+        image: item.imageUrl,
+      }))))
+      .catch((error) => setProductsError(error.message))
+      .finally(() => setProductsLoading(false));
+  }, []);
+
+  useEffect(() => {
+    const syncManagementPage = () => {
+      const hash = window.location.hash.replace("#", "");
+      setManagementPage(
+        hash.startsWith("management/") ? hash.slice("management/".length) : null
+      );
+    };
+
+    window.addEventListener("hashchange", syncManagementPage);
+    return () => window.removeEventListener("hashchange", syncManagementPage);
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(getTimestamp()), 30000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     try {
@@ -226,22 +372,7 @@ function App() {
   }, [wishlist]);
 
   useEffect(() => {
-    try {
-      if (demoUser) {
-        window.localStorage.setItem(
-          DEMO_USER_STORAGE_KEY,
-          JSON.stringify({ email: demoUser.email })
-        );
-      } else {
-        window.localStorage.removeItem(DEMO_USER_STORAGE_KEY);
-      }
-    } catch (error) {
-      console.error("Unable to save the demo account.", error);
-    }
-  }, [demoUser]);
-
-  useEffect(() => {
-    if (!showCart && !showAccount && !servicePanel) {
+    if (!showCart && !showAccount && !servicePanel && !managementPage) {
       return undefined;
     }
 
@@ -253,6 +384,10 @@ function App() {
         setShowCart(false);
         setShowAccount(false);
         setServicePanel(null);
+        if (managementPage) {
+          window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
+          setManagementPage(null);
+        }
       }
     };
 
@@ -262,7 +397,7 @@ function App() {
       document.body.style.overflow = previousBodyOverflow;
       window.removeEventListener("keydown", closeOnEscape);
     };
-  }, [showCart, showAccount, servicePanel]);
+  }, [showCart, showAccount, servicePanel, managementPage]);
 
   // Add product to cart
   const addToCart = (product) => {
@@ -324,23 +459,56 @@ function App() {
     event.currentTarget.reset();
   };
 
-  const handleDemoLogin = (event) => {
+  const [checkoutLoading, setCheckoutLoading] = useState(false);
+  const [orderHistory, setOrderHistory] = useState([]);
+
+  useEffect(() => {
+    const token = window.localStorage.getItem("smartshop-token");
+    if (!token) return;
+    fetch(`${import.meta.env.VITE_API_URL || "http://localhost:3001/api"}/orders/mine`, { headers: { Authorization: `Bearer ${token}` } })
+      .then((response) => response.ok ? response.json() : [])
+      .then(setOrderHistory)
+      .catch(() => setOrderHistory([]));
+  }, [activeOrder, showAccount]);
+
+  const handlePlaceOrder = async (event) => {
     event.preventDefault();
 
-    const formData = new FormData(event.currentTarget);
-    const email = formData.get("email");
-
-    if (typeof email !== "string" || !email.trim()) {
-        return;
+    if (cart.length === 0) {
+      setCheckoutNotice("Add at least one item before placing an order.");
+      return;
     }
 
-    setDemoUser({ email: email.trim().toLowerCase() });
-    setAccountMessage("Demo sign-in is active on this browser.");
-  };
-
-  const handleDemoLogout = () => {
-    setDemoUser(null);
-    setAccountMessage("You have signed out of the demo account.");
+    const formData = new FormData(event.currentTarget);
+    setCheckoutLoading(true);
+    setCheckoutNotice("");
+    try {
+      const token = window.localStorage.getItem("smartshop-token");
+      if (!token) throw new Error("Please sign in before placing an order.");
+      const response = await fetch(`${import.meta.env.VITE_API_URL || "http://localhost:3001/api"}/sales`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          type: "ONLINE",
+          paymentMethod: "Cash on delivery",
+          items: cart.map((item) => ({ productId: item.id, quantity: item.quantity })),
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Unable to place order");
+      const timestamp = getTimestamp();
+      const order = { id: `SS-${result.id}`, createdAt: timestamp, customer: { name: formData.get("name"), phone: formData.get("phone"), address: formData.get("address"), city: formData.get("city") }, items: cart, subtotal: cartTotal, paymentMethod: "Cash on delivery" };
+      window.localStorage.setItem(ORDER_STORAGE_KEY, JSON.stringify(order));
+      setActiveOrder(order);
+      setCart([]);
+      setCheckoutOpen(false);
+      setCheckoutNotice(`Order ${order.id} confirmed.`);
+      setNow(getTimestamp());
+    } catch (error) {
+      setCheckoutNotice(error.message);
+    } finally {
+      setCheckoutLoading(false);
+    }
   };
 
   // Cart total
@@ -362,9 +530,11 @@ function App() {
     0
   );
   const hasFreeShipping = cartTotal >= FREE_SHIPPING_THRESHOLD;
+  const deliveryStage =
+    activeOrder ? getDeliveryStage(activeOrder.createdAt, now) : null;
 
   // Search and category filtering
-  const filteredProducts = products
+  const filteredProducts = storeProducts
     .filter((product) => {
       const searchableText = `${product.name} ${product.category}`.toLowerCase();
       const matchesSearch = searchableText.includes(search.trim().toLowerCase());
@@ -396,7 +566,7 @@ function App() {
 
   const interests = cart.length > 0 ? cart : wishlist;
   const interestCategories = new Set(interests.map((item) => item.category));
-  const recommendedProducts = products
+  const recommendedProducts = storeProducts
     .filter(
       (product) =>
         !cart.some((item) => item.id === product.id) &&
@@ -441,6 +611,38 @@ function App() {
           <a href="#categories" onClick={() => setMobileMenuOpen(false)}>Categories</a>
           <a href="#about" onClick={() => setMobileMenuOpen(false)}>About</a>
           <a href="#contact" onClick={() => setMobileMenuOpen(false)}>Contact</a>
+          <div className="management-menu">
+            <button
+              type="button"
+              className="management-menu-trigger"
+              aria-expanded={managementMenuOpen}
+              onClick={() => setManagementMenuOpen((open) => !open)}
+            >
+              Management
+            </button>
+            {managementMenuOpen && (
+              <div className="management-menu-content">
+                {managementMenu.map((group) => (
+                  <div className="management-menu-group" key={group.title}>
+                    <strong>{group.title}</strong>
+                    {group.pages.map(([slug, label]) => (
+                      <button
+                        type="button"
+                        key={slug}
+                        onClick={() => {
+                          window.location.hash = `management/${slug}`;
+                          setManagementMenuOpen(false);
+                          setMobileMenuOpen(false);
+                        }}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </nav>
 
         <div className="nav-actions">
@@ -477,10 +679,9 @@ function App() {
           </button>
 
           <button
-            aria-label={demoUser ? "Open account menu" : "Sign in"}
+            aria-label={signedInUser ? "Open account menu" : "Sign in"}
             aria-expanded={showAccount}
             onClick={() => {
-              setAccountMessage("");
               setShowAccount(true);
             }}
           >
@@ -510,6 +711,51 @@ function App() {
 
       </header>
 
+      {managementPage && managementPages[managementPage] && (
+        <div
+          className="management-overlay"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) {
+              window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
+              setManagementPage(null);
+            }
+          }}
+        >
+          <section
+            className="management-panel"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="management-panel-title"
+          >
+            <div className="management-panel-header">
+              <div>
+                <span>{managementPages[managementPage].group}</span>
+                <h2 id="management-panel-title">
+                  {managementPages[managementPage].label}
+                </h2>
+              </div>
+              <button
+                type="button"
+                aria-label="Close management page"
+                onClick={() => {
+                  window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
+                  setManagementPage(null);
+                }}
+              >
+                <X />
+              </button>
+            </div>
+            <div className="management-page-placeholder">
+              <strong>{managementPages[managementPage].label}</strong>
+              <p>
+                React page placeholder for <code>{managementPage}.php</code>.
+                Connect this view to your inventory or backend data next.
+              </p>
+            </div>
+          </section>
+        </div>
+      )}
+
       {showAccount && (
         <div
           className="account-overlay"
@@ -529,7 +775,7 @@ function App() {
               <div>
                 <span className="eyebrow">SMARTSHOP ACCOUNT</span>
                 <h2 id="account-title">
-                  {demoUser ? "Your account" : "Welcome back"}
+                  {signedInUser ? "Your account" : "Welcome back"}
                 </h2>
               </div>
               <button
@@ -540,50 +786,30 @@ function App() {
               </button>
             </div>
 
-            {demoUser ? (
+            {signedInUser ? (
               <div className="account-session">
-                <p>Signed in for this demo as</p>
-                <strong>{demoUser.email}</strong>
-                {accountMessage && (
-                  <p className="account-message" role="status">
-                    {accountMessage}
-                  </p>
-                )}
-                <button className="logout-btn" onClick={handleDemoLogout}>
-                  Log out
-                </button>
+                <p>Signed in as</p>
+                <strong>{signedInUser.name}</strong>
+                <span>{signedInUser.email}</span>
+                <div className="order-history">
+                  <h3>Order history</h3>
+                  {orderHistory.length ? orderHistory.map((order) => (
+                    <p key={order.id}>Order #{order.id} · ${Number(order.total).toFixed(2)}</p>
+                  )) : <p>No orders yet.</p>}
+                </div>
+                <button className="logout-btn" onClick={() => {
+                  localStorage.removeItem("smartshop-token");
+                  localStorage.removeItem("smartshop-user");
+                  setSignedInUser(null);
+                  setOrderHistory([]);
+                }}>Log out</button>
               </div>
             ) : (
               <div className="account-session">
-                <p>
-                  Enter an email to preview account sign-in. No password is
-                  required or saved.
-                </p>
-                {accountMessage && (
-                  <p className="account-message" role="status">
-                    {accountMessage}
-                  </p>
-                )}
-                <form className="demo-login-form" onSubmit={handleDemoLogin}>
-                  <label htmlFor="demo-account-email">Email address</label>
-                  <input
-                    id="demo-account-email"
-                    name="email"
-                    type="email"
-                    autoComplete="email"
-                    placeholder="you@example.com"
-                    required
-                    autoFocus
-                  />
-                  <button type="submit">Sign in</button>
-                </form>
+                <p>Sign in to view your profile and order history.</p>
+                <Link className="logout-btn" to="/login" onClick={() => setShowAccount(false)}>Sign in or register</Link>
               </div>
             )}
-
-            <p className="account-disclaimer">
-              Demo only—not real authentication. The email is stored in this
-              browser and is not sent to a server.
-            </p>
           </section>
         </div>
       )}
@@ -927,7 +1153,11 @@ function App() {
 
         <div className="product-grid">
 
-          {filteredProducts.length > 0 ? (
+          {productsLoading ? (
+            <p className="api-status">Loading products...</p>
+          ) : productsError ? (
+            <p className="api-status" role="alert">{productsError}</p>
+          ) : filteredProducts.length > 0 ? (
             filteredProducts.map((product) => (
 
               <article className="product-card" key={product.id}>
@@ -975,7 +1205,11 @@ function App() {
                     {product.category}
                   </span>
 
-                  <h3>{product.name}</h3>
+                  <h3>
+                    <Link className="product-title-link" to={`/products/${product.id}`}>
+                      {product.name}
+                    </Link>
+                  </h3>
 
                   <div className="rating">
                     <Star size={15} fill="#f5a623" color="#f5a623" />
@@ -1220,21 +1454,103 @@ function App() {
                 </strong>
               </div>
 
-              <button
-                className="checkout-btn"
-                disabled={cart.length === 0}
-                onClick={() =>
-                  setCheckoutNotice(
-                    "Checkout is demo-only. No payment or order will be processed."
-                  )
-                }
-              >
-                Proceed to Checkout
-              </button>
+              {!checkoutOpen ? (
+                <button
+                  className="checkout-btn"
+                  disabled={cart.length === 0}
+                  onClick={() => {
+                    setCheckoutNotice("");
+                    setCheckoutOpen(true);
+                  }}
+                >
+                  Proceed to Checkout
+                </button>
+              ) : (
+                <form className="checkout-form" onSubmit={handlePlaceOrder}>
+                  <h3>Delivery details</h3>
+                  <label>
+                    Full name
+                    <input name="name" required autoComplete="name" />
+                  </label>
+                  <label>
+                    Phone number
+                    <input name="phone" type="tel" required autoComplete="tel" />
+                  </label>
+                  <label>
+                    Delivery address
+                    <input name="address" required autoComplete="street-address" />
+                  </label>
+                  <label>
+                    City
+                    <input name="city" required autoComplete="address-level2" />
+                  </label>
+                  <p className="payment-method">
+                    Payment: <strong>Cash on delivery</strong>
+                  </p>
+                  <button className="checkout-btn" type="submit" disabled={checkoutLoading}>
+                    {checkoutLoading ? "Placing order..." : "Place Order"}
+                  </button>
+                  <button
+                    className="checkout-cancel"
+                    type="button"
+                    onClick={() => setCheckoutOpen(false)}
+                  >
+                    Cancel
+                  </button>
+                </form>
+              )}
               {checkoutNotice && (
                 <p className="checkout-notice" role="status">
                   {checkoutNotice}
                 </p>
+              )}
+              {orderHistory.length > 0 && (
+                <div className="order-history">
+                  <h3>Recent orders</h3>
+                  {orderHistory.slice(0, 3).map((order) => (
+                    <p key={order.id}>Order #{order.id} · ${Number(order.total).toFixed(2)}</p>
+                  ))}
+                </div>
+              )}
+              {activeOrder && deliveryStage !== null && (
+                <section className="delivery-tracker" aria-label="Delivery process">
+                  <div className="delivery-tracker-heading">
+                    <Truck size={18} />
+                    <strong>
+                      {deliveryStage === DELIVERY_STAGES.length - 1
+                        ? `Order ${activeOrder.id} completed`
+                        : `Tracking order ${activeOrder.id}`}
+                    </strong>
+                  </div>
+                  <ol>
+                    {DELIVERY_STAGES.map((stage, index) => (
+                      <li
+                        key={stage}
+                        className={
+                          index < deliveryStage
+                            ? "complete"
+                            : index === deliveryStage
+                              ? "current"
+                              : ""
+                        }
+                      >
+                        <span aria-hidden="true">
+                          {index < deliveryStage ? "✓" : index + 1}
+                        </span>
+                        <div>
+                          <strong>{stage}</strong>
+                          {index === deliveryStage && (
+                            <small>
+                              {deliveryStage === DELIVERY_STAGES.length - 1
+                                ? "Completed"
+                                : "In progress"}
+                            </small>
+                          )}
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
+                </section>
               )}
 
               <button
@@ -1252,6 +1568,147 @@ function App() {
       )}
 
     </div>
+  );
+}
+
+function ProductDetail() {
+  const { id } = useParams();
+  const [product, setProduct] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [quantity, setQuantity] = useState(1);
+
+  useEffect(() => {
+    fetch(`${import.meta.env.VITE_API_URL || "http://localhost:3001/api"}/products/${id}`)
+      .then((response) => response.ok ? response.json() : Promise.reject(new Error("Product not found")))
+      .then((item) => setProduct({
+        ...item,
+        category: item.category?.name || "Uncategorized",
+        stock: item.stockQty,
+        image: item.imageUrl,
+      }))
+      .catch(() => setProduct(null))
+      .finally(() => setLoading(false));
+  }, [id]);
+
+  if (loading) return <main className="product-detail-page"><p>Loading product...</p></main>;
+  if (!product) {
+    return <Navigate to="/" replace />;
+  }
+
+  const maximumQuantity = product.stock ?? 0;
+
+  return (
+    <main className="product-detail-page">
+      <nav className="product-detail-nav" aria-label="Breadcrumb">
+        <Link to="/">SMARTSHOP.</Link>
+        <span>/</span>
+        <span>{product.category}</span>
+      </nav>
+      <section className="product-detail">
+        <div className="product-detail-gallery">
+          <img src={product.image} alt={product.name} />
+        </div>
+        <div className="product-detail-content">
+          <span className="product-detail-category">{product.category}</span>
+          <h1>{product.name}</h1>
+          <div className="product-detail-rating">
+            <Star size={18} fill="#f5a623" color="#f5a623" />
+            <strong>{product.rating}</strong>
+            <span>Customer reviews</span>
+          </div>
+          <div className="product-detail-price">
+            <strong>${product.price}</strong>
+            <del>${product.oldPrice}</del>
+          </div>
+          <p className="product-detail-description">
+            Premium quality, carefully selected for reliable everyday use.
+          </p>
+          <p className="product-stock">
+            {maximumQuantity > 0 ? `${maximumQuantity} in stock` : "Out of stock"}
+          </p>
+          <div className="product-detail-actions">
+            <div className="detail-quantity" aria-label="Quantity selector">
+              <button
+                type="button"
+                aria-label="Decrease quantity"
+                disabled={quantity <= 1}
+                onClick={() => setQuantity((current) => Math.max(1, current - 1))}
+              >
+                <Minus size={16} />
+              </button>
+              <span>{quantity}</span>
+              <button
+                type="button"
+                aria-label="Increase quantity"
+                disabled={quantity >= maximumQuantity}
+                onClick={() =>
+                  setQuantity((current) =>
+                    Math.min(maximumQuantity, current + 1)
+                  )
+                }
+              >
+                <Plus size={16} />
+              </button>
+            </div>
+            <button
+              className="detail-add-cart"
+              type="button"
+              disabled={maximumQuantity === 0}
+              onClick={() => {
+                const stored = (() => {
+                  try { return JSON.parse(localStorage.getItem(CART_STORAGE_KEY) || "[]"); } catch { return []; }
+                })();
+                const existing = stored.find((item) => item.id === product.id);
+                const next = existing
+                  ? stored.map((item) => item.id === product.id ? { ...item, quantity: item.quantity + quantity } : item)
+                  : [...stored, { ...product, quantity }];
+                localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(next));
+              }}
+            >
+              <ShoppingBag size={18} />
+              Add to Cart
+            </button>
+          </div>
+        </div>
+      </section>
+      <section className="product-reviews">
+        <h2>Reviews</h2>
+        <article>
+          <strong>Verified customer</strong>
+          <p>Great quality and exactly as described. Shipping was fast.</p>
+        </article>
+        <article>
+          <strong>Verified customer</strong>
+          <p>Good value and a polished experience from purchase to delivery.</p>
+        </article>
+      </section>
+    </main>
+  );
+}
+
+function App() {
+  const [managementUser, setManagementUser] = useState(() =>
+    JSON.parse(window.localStorage.getItem("smartshop-user") || "null")
+  );
+
+  return (
+    <Routes>
+      <Route path="/" element={<Storefront />} />
+      <Route path="/products/:id" element={<ProductDetail />} />
+      <Route
+        path="/login"
+        element={managementUser ? <Navigate to="/management" replace /> : <Login onLogin={setManagementUser} />}
+      />
+      <Route
+        path="/management"
+        element={
+          managementUser && ["admin", "manager", "cashier"].includes(managementUser.role)
+            ? <Management />
+            : <Navigate to="/login" replace />
+        }
+      />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
   );
 }
 

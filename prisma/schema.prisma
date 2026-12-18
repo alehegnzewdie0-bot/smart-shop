@@ -1,0 +1,191 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  MANAGER
+  CASHIER
+  CUSTOMER
+}
+
+enum OrderType {
+  ONLINE
+  POS
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+enum MovementType {
+  IN
+  OUT
+  SALE
+  ADJUSTMENT
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         Role     @default(CUSTOMER)
+  createdAt    DateTime @default(now())
+  sales        Sale[]
+  wishlists    WishlistItem[]
+  reviews      Review[]
+  orders       Sale[]   @relation("CustomerOrders")
+}
+
+model Category {
+  id       Int       @id @default(autoincrement())
+  name     String    @unique
+  products Product[]
+}
+
+model Product {
+  id                Int      @id @default(autoincrement())
+  name              String
+  sku               String   @unique
+  description       String   @default("")
+  price             Float
+  costPrice         Float
+  stockQty          Int      @default(0)
+  lowStockThreshold Int      @default(5)
+  imageUrl          String   @default("")
+  categoryId        Int?
+  category          Category? @relation(fields: [categoryId], references: [id])
+  purchaseItems     PurchaseItem[]
+  saleItems         SaleItem[]
+  movements         StockMovement[]
+  wishlists         WishlistItem[]
+  reviews           Review[]
+}
+
+model Supplier {
+  id       Int        @id @default(autoincrement())
+  name     String
+  email    String?
+  phone    String?
+  address  String?
+  purchases Purchase[]
+}
+
+model Customer {
+  id      Int     @id @default(autoincrement())
+  name    String
+  email   String?
+  phone   String?
+  address String?
+  sales   Sale[]
+}
+
+model Purchase {
+  id         Int            @id @default(autoincrement())
+  supplierId Int
+  supplier   Supplier       @relation(fields: [supplierId], references: [id])
+  total      Float
+  createdAt  DateTime       @default(now())
+  items      PurchaseItem[]
+}
+
+model PurchaseItem {
+  id         Int      @id @default(autoincrement())
+  purchaseId Int
+  purchase   Purchase @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  productId  Int
+  product    Product  @relation(fields: [productId], references: [id])
+  quantity   Int
+  unitCost   Float
+}
+
+model Sale {
+  id            Int        @id @default(autoincrement())
+  type          OrderType  @default(POS)
+  status        OrderStatus @default(CONFIRMED)
+  customerId    Int?
+  customer      Customer?  @relation(fields: [customerId], references: [id])
+  cashierId     Int?
+  cashier       User?      @relation(fields: [cashierId], references: [id])
+  customerUserId Int?
+  customerUser   User?     @relation("CustomerOrders", fields: [customerUserId], references: [id])
+  subtotal      Float
+  tax           Float      @default(0)
+  total         Float
+  paymentMethod String     @default("cash")
+  createdAt     DateTime   @default(now())
+  items         SaleItem[]
+}
+
+model SaleItem {
+  id        Int     @id @default(autoincrement())
+  saleId    Int
+  sale      Sale    @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  productId Int
+  product   Product @relation(fields: [productId], references: [id])
+  quantity  Int
+  unitPrice Float
+}
+
+model StockMovement {
+  id        Int          @id @default(autoincrement())
+  productId Int
+  product   Product      @relation(fields: [productId], references: [id])
+  type      MovementType
+  quantity  Int
+  note      String?
+  createdAt DateTime     @default(now())
+}
+
+model Expense {
+  id          Int      @id @default(autoincrement())
+  description String
+  amount      Float
+  category    String?
+  createdAt   DateTime @default(now())
+}
+
+model Review {
+  id        Int     @id @default(autoincrement())
+  productId Int
+  product   Product @relation(fields: [productId], references: [id])
+  userId    Int?
+  user      User?   @relation(fields: [userId], references: [id])
+  rating    Int
+  comment   String?
+  createdAt DateTime @default(now())
+}
+
+model WishlistItem {
+  id        Int     @id @default(autoincrement())
+  userId    Int
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  productId Int
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, productId])
+}
+
+model NewsletterSubscriber {
+  id        Int      @id @default(autoincrement())
+  email     String   @unique
+  createdAt DateTime @default(now())
+}
+
+model ContactMessage {
+  id        Int      @id @default(autoincrement())
+  name      String
+  email     String
+  message   String
+  createdAt DateTime @default(now())
+}
